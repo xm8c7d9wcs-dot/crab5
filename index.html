@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Crab Study Tracker - Advanced</title>
+<style>
+body {
+    margin:0;
+    background:#191919;
+    color:#d87634;
+    font-family:Arial, sans-serif;
+    overflow:hidden;
+    text-align:center;
+}
+.container {padding-top:20px; position:relative;}
+.crab {font-size:70px; display:inline-block; position:relative; animation:float 3s ease-in-out infinite; cursor:grab;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+@keyframes dance{0%{transform:translateY(0) rotate(0deg);}25%{transform:translateY(-10px) rotate(20deg);}50%{transform:translateY(0) rotate(-20deg);}75%{transform:translateY(-10px) rotate(15deg);}100%{transform:translateY(0) rotate(0deg);}}
+.time{font-size:32px;margin:10px 0;}
+.coins{font-size:18px;margin-bottom:15px;}
+button{background:#0b1f4b;border:1px solid #d87634;color:#d87634;padding:8px 15px;margin:5px;cursor:pointer;border-radius:8px;}
+button:hover{background:#123078;}
+.fish{position:absolute;font-size:30px;}
+#shopModal,#logModal,#subjectModal,#keyModal{display:none;position:fixed;z-index:10;left:0;top:0;width:100%;height:100%;background-color:rgba(0,0,0,0.85);color:#d87634;padding:50px 20px;box-sizing:border-box;overflow:auto;}
+.shopItem{border:1px solid #d87634;margin:10px;padding:10px;border-radius:8px;cursor:pointer;}
+.shopItem:hover{background:#123078;}
+#closeShop,#closeLog,#closeSubject,#closeKey{position:absolute;top:10px;right:20px;font-size:20px;cursor:pointer;}
+.decoration{position:absolute;cursor:grab;}
+.barContainer{display:flex;align-items:center;margin-bottom:6px;}
+.barLabel{width:30px;color:#d87634;}
+.barSegment{height:24px;border-radius:4px;margin-left:2px;}
+.barText{color:#d87634;margin-left:8px;}
+</style>
+</head>
+<body>
+<div class="container" id="crabArea">
+    <div class="crab" id="crab">🦀</div>
+    <div class="time" id="display">00:00:00</div>
+    <div class="coins">Coins: <span id="coins">0</span> 🪙</div>
+    <div>
+        <button onclick="start()">Start</button>
+        <button onclick="pause()">Pause</button>
+        <button onclick="endSession()">End Session</button>
+        <button onclick="openShop()">Shop</button>
+        <button onclick="openLog()">Study Log</button>
+        <button onclick="openSubject()">Subjects</button>
+        <button onclick="openKey()">Subject Key</button>
+    </div>
+</div>
+
+<!-- Modals for shop, log, subjects, key -->
+<div id="shopModal"><div id="closeShop" onclick="closeShop()">✖</div><h2>Shop</h2><div id="shopItems"></div></div>
+<div id="logModal"><div id="closeLog" onclick="closeLog()">✖</div><h2>Study Log</h2><div id="logChart" style="margin-top:20px;"></div></div>
+<div id="subjectModal"><div id="closeSubject" onclick="closeSubject()">✖</div><h2>Subjects</h2><div id="subjectList"></div><button onclick="addSubject()">Add Subject</button></div>
+<div id="keyModal"><div id="closeKey" onclick="closeKey()">✖</div><h2>Subject Key</h2><div id="keyList"></div></div>
+
+<script>
+// --- Core Data ---
+let seconds=0;
+let coins=0;
+let interval=null;
+let decorations=[]; // movable decorations
+let subjects=JSON.parse(localStorage.getItem("subjects")||'[]');
+let studyLog=JSON.parse(localStorage.getItem("studyLog")||'{}');
+let activeSubjects=[]; // track subject time in session
+
+const crab=document.getElementById("crab");
+const display=document.getElementById("display");
+const coinDisplay=document.getElementById("coins");
+const crabArea=document.getElementById("crabArea");
+
+coinDisplay.textContent=coins;
+
+// --- Utility ---
+function formatTime(sec){let m=Math.floor(sec/60),s=sec%60;return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;}
+
+// --- Timer ---
+function start(){
+    if(interval)return;
+    if(activeSubjects.length===0 && subjects.length>0) activeSubjects=subjects.map(s=>s.name);
+    interval=setInterval(()=>{
+        seconds++;
+        activeSubjects.forEach(sub=>{
+            if(!studyLog[sub]) studyLog[sub]={};
+            let date=new Date().toLocaleDateString();
+            if(!studyLog[sub][date]) studyLog[sub][date]=0;
+            studyLog[sub][date]++;
+        });
+        if(seconds%600===0){coins++;coinDisplay.textContent=coins;}
+        updateDisplay();
+        localStorage.setItem("studyLog",JSON.stringify(studyLog));
+    },1000);
+}
+function pause(){clearInterval(interval);interval=null;}
+function endSession(){pause();seconds=0;updateDisplay();activeSubjects=[];localStorage.setItem("studyLog",JSON.stringify(studyLog));alert("Session saved!");}
+function updateDisplay(){display.textContent=formatTime(seconds);}
+
+// --- Subjects ---
+function openSubject(){
+    const list=document.getElementById("subjectList");list.innerHTML="";
+    subjects.forEach((s,i)=>{
+        let div=document.createElement("div");
+        div.textContent=`${s.name} (${s.color})`;
+        div.style.color=s.color;
+        list.appendChild(div);
+    });
+    document.getElementById("subjectModal").style.display="block";
+}
+function closeSubject(){document.getElementById("subjectModal").style.display="none";}
+function addSubject(){
+    let name=prompt("Subject name:");if(!name) return;
+    let color=prompt("Choose color: #d87634, #cecdcb, #96c4e9, #92231c");if(!color) return;
+    subjects.push({name,color});localStorage.setItem("subjects",JSON.stringify(subjects));openSubject();
+}
+
+// --- Subject Key ---
+function openKey(){
+    const keyList=document.getElementById("keyList");keyList.innerHTML="";
+    subjects.forEach(s=>{
+        let div=document.createElement("div");
+        div.textContent=`${s.name} - ${s.color}`;
+        div.style.color=s.color;
+        keyList.appendChild(div);
+    });
+    document.getElementById("keyModal").style.display="block";
+}
+function closeKey(){document.getElementById("keyModal").style.display="none";}
+
+// --- Log Chart ---
+function openLog(){
+    const chart=document.getElementById("logChart");chart.innerHTML="";
+    let date=new Date(); // current month
+    let days=new Date(date.getFullYear(),date.getMonth()+1,0).getDate();
+    for(let d=1;d<=days;d++){
+        let dayDiv=document.createElement("div");dayDiv.className="barContainer";
+        let label=document.createElement("div");label.className="barLabel";label.textContent=d;dayDiv.appendChild(label);
+
+        subjects.forEach(sub=>{
+            let timeSec=(studyLog[sub]&&studyLog[sub][new Date(date.getFullYear(),date.getMonth(),d).toLocaleDateString()])||0;
+            let percent=Math.min(timeSec/28800,1)*100; // 8 hours max
+            let seg=document.createElement("div");seg.className="barSegment";seg.style.width=percent+"%";seg.style.background=sub.color;
+            dayDiv.appendChild(seg);
+        });
+
+        let totalSec=subjects.reduce((acc,s)=>acc+((studyLog[s]&&studyLog[s][new Date(date.getFullYear(),date.getMonth(),d).toLocaleDateString()])||0),0);
+        let text=document.createElement("div");text.className="barText";text.textContent=formatTime(totalSec);
+        dayDiv.appendChild(text);
+        chart.appendChild(dayDiv);
+    }
+    document.getElementById("logModal").style.display="block";
+}
+function closeLog(){document.getElementById("logModal").style.display="none";}
+</script>
+</body>
+</html>
